@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alex's Task Board</title>
+  <style>
+    :root {
+      --bg: #F4F5F8;
+      --surface: #FFFFFF;
+      --border: #E4E6EA;
+      --text: #1A1D2E;
+      --text-2: #6B778C;
+      --primary: #5B6CF6;
+      --primary-h: #4A5AE4;
+      --success: #22C55E;
+      --danger: #EF4444;
+      --warn: #D97706;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+      --shadow: 0 4px 6px -1px rgba(0,0,0,.07),0 2px 4px -1px rgba(0,0,0,.04);
+      --shadow-lg: 0 10px 25px -3px rgba(0,0,0,.1),0 4px 6px -2px rgba(0,0,0,.05);
+      --r: 8px; --r-sm: 6px; --r-lg: 12px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+
+    /* ── HEADER ── */
+    header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow-sm)}
+    .h-top{display:flex;align-items:center;justify-content:space-between;height:56px;gap:16px}
+    .board-title{font-size:16px;font-weight:700;white-space:nowrap;flex-shrink:0}
+    .board-title span{color:var(--primary)}
+    .h-nav{display:flex;gap:4px}
+    .nav-tab{padding:6px 14px;border-radius:var(--r-sm);font-size:13px;font-weight:500;cursor:pointer;border:none;background:none;color:var(--text-2);transition:all .15s;position:relative}
+    .nav-tab:hover{background:var(--bg);color:var(--text)}
+    .nav-tab.active{background:var(--primary);color:#fff}
+    .nav-badge{background:rgba(255,255,255,.3);padding:1px 6px;border-radius:10px;font-size:11px;margin-left:4px;display:none}
+    .nav-tab.active .nav-badge{display:inline}
+    .h-actions{display:flex;align-items:center;gap:8px}
+    .search-wrap{display:flex;align-items:center;gap:7px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 11px;width:210px;transition:all .2s}
+    .search-wrap:focus-within{border-color:var(--primary);background:var(--surface);box-shadow:0 0 0 3px rgba(91,108,246,.1);width:250px}
+    .search-wrap input{border:none;background:none;outline:none;font-size:13px;color:var(--text);width:100%}
+    .search-wrap input::placeholder{color:var(--text-2)}
+    .search-icon{color:var(--text-2);font-size:14px;flex-shrink:0}
+    .sync-indicator{font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:5px;padding:0 6px;white-space:nowrap}
+    .sync-dot{width:6px;height:6px;border-radius:50%;background:var(--success)}
+    .sync-dot.stale{background:var(--text-2)}
+    .sync-dot.error{background:var(--danger)}
+    @keyframes syncPulse{0%{transform:scale(1);opacity:1}50%{transform:scale(1.8);opacity:.4}100%{transform:scale(1);opacity:1}}
+    .sync-dot.pulse{animation:syncPulse .6s ease-out}
+    .gear-btn{background:none;border:1px solid var(--border);border-radius:var(--r-sm);width:32px;height:30px;cursor:pointer;color:var(--text-2);font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+    .gear-btn:hover{background:var(--bg);color:var(--text)}
+    .filter-bar{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--border);overflow-x:auto;scrollbar-width:none;align-items:center;flex-wrap:wrap}
+    .filter-bar::-webkit-scrollbar{display:none}
+    .f-label{font-size:11px;font-weight:700;color:var(--text-2);white-space:nowrap;text-transform:uppercase;letter-spacing:.5px}
+    .chip{padding:3px 11px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text-2);white-space:nowrap;transition:all .15s}
+    .chip:hover{border-color:var(--primary);color:var(--primary)}
+    .chip.active{color:#fff;border-color:transparent;background:var(--primary)}
+    .f-sep{width:1px;height:20px;background:var(--border);margin:0 2px;flex-shrink:0}
+    .sort-btn{background:none;border:1px solid var(--border);border-radius:var(--r-sm);padding:3px 9px;font-size:11px;color:var(--text-2);cursor:pointer;transition:all .15s;white-space:nowrap}
+    .sort-btn:hover{background:var(--bg);color:var(--text)}
+
+    /* ── BOARD ── */
+    #board-view{display:flex;gap:16px;padding:20px 24px;min-height:calc(100vh - 113px);align-items:flex-start;overflow-x:auto}
+    .column{flex:1 1 0;min-width:260px;background:var(--bg);border-radius:var(--r-lg);border:1px solid var(--border);display:flex;flex-direction:column;max-height:calc(100vh - 145px)}
+    .col-hd{display:flex;align-items:center;justify-content:space-between;padding:13px 15px 10px;border-bottom:1px solid var(--border)}
+    .col-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;display:flex;align-items:center;gap:7px}
+    .col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .col-overdue .col-dot{background:#EF4444;box-shadow:0 0 0 3px rgba(239,68,68,.2)}
+    .col-not_started .col-dot{background:#94A3B8}
+    .col-to_do .col-dot{background:#60A5FA}
+    .col-in_progress .col-dot{background:#FBBF24;box-shadow:0 0 0 3px rgba(251,191,36,.2)}
+    .col-overdue{border-color:#FECACA;background:#FEF2F2}
+    .col-overdue .col-hd{border-bottom-color:#FECACA}
+    .task-count{background:var(--surface);border:1px solid var(--border);color:var(--text-2);font-size:11px;font-weight:700;padding:1px 7px;border-radius:20px;min-width:22px;text-align:center}
+    .task-list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:var(--border) transparent;min-height:60px}
+    .task-list::-webkit-scrollbar{width:3px}
+    .task-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+    .column.drag-over .task-list{background:rgba(91,108,246,.05);border-radius:var(--r);outline:2px dashed rgba(91,108,246,.25);outline-offset:-2px}
+
+    /* ── CARDS ── */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px;cursor:grab;transition:box-shadow .15s,transform .15s,border-color .15s;position:relative}
+    .card:hover{box-shadow:var(--shadow);border-color:#C7C9D1;transform:translateY(-1px)}
+    .card:active{cursor:grabbing}
+    .card.dragging{opacity:.35;transform:rotate(1.5deg) scale(.97)}
+    .card-top{display:flex;align-items:flex-start;gap:6px;margin-bottom:8px}
+    .card-title{font-size:13px;font-weight:500;color:var(--text);line-height:1.4;flex:1}
+    .card-actions{display:flex;gap:3px;opacity:0;transition:opacity .15s;flex-shrink:0}
+    .card:hover .card-actions{opacity:1}
+    .ca-btn{background:none;border:none;cursor:pointer;color:var(--text-2);padding:3px 5px;border-radius:5px;font-size:13px;line-height:1;transition:all .15s}
+    .ca-btn:hover{background:var(--bg);color:var(--text)}
+    .ca-done:hover{color:#22C55E;background:#F0FDF4}
+    .card-pillar{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;margin-bottom:8px}
+    .card-pdot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+    .card-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+    .card-meta-l{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .pbadge{font-size:11px;font-weight:600;padding:2px 6px;border-radius:4px;text-transform:capitalize}
+    .ph{background:#FEE2E2;color:#DC2626}
+    .pm{background:#FEF3C7;color:#D97706}
+    .pl{background:#F0FDF4;color:#16A34A}
+    .due{font-size:11px;color:var(--text-2);display:flex;align-items:center;gap:2px}
+    .due.overdue{color:#DC2626}
+    .due.soon{color:#D97706}
+    .card-notes{font-size:11px;color:var(--text-2);margin-top:6px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .owner-tag{font-size:11px;color:var(--text-2)}
+    @keyframes cardIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+    .card{animation:cardIn .18s ease}
+
+    /* ── EMPTY ── */
+    .empty-col{text-align:center;padding:24px 12px;color:var(--text-2);font-size:12px}
+    .empty-icon{font-size:22px;margin-bottom:5px;opacity:.35}
+
+    /* ── QUICK ADD ── */
+    .qa-form{padding:10px;border-top:1px solid var(--border);display:none}
+    .qa-form.on{display:block}
+    .qa-input{width:100%;padding:8px 10px;border:1px solid var(--primary);border-radius:var(--r-sm);font-size:13px;font-family:inherit;outline:none;background:var(--surface);box-shadow:0 0 0 3px rgba(91,108,246,.1);resize:none;line-height:1.4}
+    .qa-acts{display:flex;gap:6px;margin-top:6px}
+    .btn-add-task{display:flex;align-items:center;gap:6px;width:100%;padding:10px 15px;background:none;border:none;border-top:1px solid var(--border);color:var(--text-2);font-size:13px;font-weight:500;cursor:pointer;border-radius:0 0 var(--r-lg) var(--r-lg);transition:all .15s;text-align:left;font-family:inherit}
+    .btn-add-task:hover{background:rgba(91,108,246,.06);color:var(--primary)}
+
+    /* ── BUTTONS ── */
+    .btn-p{padding:6px 12px;background:var(--primary);color:#fff;border:none;border-radius:var(--r-sm);font-size:12px;font-weight:600;cursor:pointer;transition:background .15s;font-family:inherit}
+    .btn-p:hover{background:var(--primary-h)}
+    .btn-s{padding:6px 10px;background:none;color:var(--text-2);border:1px solid var(--border);border-radius:var(--r-sm);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+    .btn-s:hover{background:var(--bg);color:var(--text)}
+
+    /* ── MODAL ── */
+    .modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .2s}
+    .modal-ov.open{opacity:1;pointer-events:all}
+    .modal{background:var(--surface);border-radius:var(--r-lg);width:100%;max-width:550px;box-shadow:var(--shadow-lg);transform:translateY(-12px) scale(.97);transition:transform .2s;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column}
+    .modal-ov.open .modal{transform:translateY(0) scale(1)}
+    .modal-hd{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid var(--border)}
+    .modal-hd-title{font-size:15px;font-weight:700}
+    .modal-x{background:none;border:none;cursor:pointer;color:var(--text-2);font-size:17px;padding:4px 8px;border-radius:var(--r-sm);transition:all .15s;line-height:1}
+    .modal-x:hover{background:var(--bg);color:var(--text)}
+    .modal-bd{padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+    .fg{display:flex;flex-direction:column;gap:5px}
+    .flabel{font-size:11px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:.5px}
+    .fhelp{font-size:11px;color:var(--text-2);line-height:1.4}
+    .finput,.ftarea,.fselect{padding:8px 11px;border:1px solid var(--border);border-radius:var(--r-sm);font-size:13px;font-family:inherit;color:var(--text);background:var(--surface);transition:border-color .15s,box-shadow .15s;outline:none}
+    .finput:focus,.ftarea:focus,.fselect:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(91,108,246,.1)}
+    .finput.err{border-color:var(--danger)}
+    .ftarea{resize:vertical;min-height:80px;line-height:1.5}
+    .frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .modal-ft{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .modal-ft-r{display:flex;gap:8px}
+    .btn-del{padding:7px 13px;background:none;color:var(--danger);border:1px solid #FECACA;border-radius:var(--r-sm);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+    .btn-del:hover{background:#FEF2F2}
+    .btn-save{padding:8px 20px;background:var(--primary);color:#fff;border:none;border-radius:var(--r-sm);font-size:13px;font-weight:600;cursor:pointer;transition:background .15s;font-family:inherit}
+    .btn-save:hover{background:var(--primary-h)}
+
+    /* ── COMPLETED VIEW ── */
+    #completed-view{padding:24px;display:none}
+    .cv-hd{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+    .cv-hd h2{font-size:19px;font-weight:700}
+    .cv-count{background:var(--success);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:20px}
+    .cv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+    .done-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;opacity:.8;position:relative;cursor:pointer;transition:all .15s}
+    .done-card:hover{opacity:1;box-shadow:var(--shadow-sm)}
+    .done-check{position:absolute;top:12px;right:12px;width:20px;height:20px;background:var(--success);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;flex-shrink:0}
+    .done-title{font-size:13px;font-weight:500;color:var(--text);text-decoration:line-through;text-decoration-color:#CBD5E1;padding-right:28px;margin-bottom:8px;line-height:1.4}
+    .done-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    .restore-btn{font-size:11px;color:var(--primary);background:none;border:none;cursor:pointer;font-weight:500;padding:0;font-family:inherit}
+    .restore-btn:hover{opacity:.7;text-decoration:underline}
+    .cv-empty{text-align:center;padding:64px 24px;color:var(--text-2)}
+    .cv-empty-icon{font-size:44px;margin-bottom:12px}
+
+    /* ── PILLAR COLOURS ── */
+    .pa{background:#EDE9FE;color:#6D28D9}
+    .pd{background:#DBEAFE;color:#1D4ED8}
+    .pm2{background:#D1FAE5;color:#065F46}
+    .ps{background:#FEF3C7;color:#92400E}
+    .pi{background:#FCE7F3;color:#9D174D}
+    .po{background:#F1F5F9;color:#475569}
+
+    /* ── TOASTS ── */
+    #toast-stack{position:fixed;top:14px;right:14px;z-index:300;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:340px}
+    .toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:var(--r-sm);padding:10px 14px;font-size:13px;color:var(--text);box-shadow:var(--shadow);pointer-events:auto;animation:toastIn .2s ease;line-height:1.4}
+    .toast.success{border-left-color:var(--success)}
+    .toast.warn{border-left-color:var(--warn)}
+    .toast.error{border-left-color:var(--danger)}
+    @keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+    @keyframes toastOut{to{opacity:0;transform:translateX(20px)}}
+    .toast.out{animation:toastOut .2s ease forwards}
+
+    /* ── RESPONSIVE ── */
+    @media(max-width:768px){
+      header{padding:0 14px}
+      .board-title{font-size:14px}
+      #board-view{padding:12px 14px;gap:12px}
+      .column{flex:1 1 0;min-width:240px}
+      .search-wrap{width:150px}
+      .search-wrap:focus-within{width:190px}
+      .frow{grid-template-columns:1fr}
+      .sync-indicator{display:none}
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="h-top">
+      <div class="board-title">Alex's <span>Task Board</span></div>
+      <div class="h-nav">
+        <button class="nav-tab active" data-view="board" onclick="switchView('board')">Active Board</button>
+        <button class="nav-tab" data-view="completed" onclick="switchView('completed')">
+          Completed <span class="nav-badge" id="done-badge"></span>
+        </button>
+      </div>
+      <div class="h-actions">
+        <div class="search-wrap">
+          <span class="search-icon">⌕</span>
+          <input type="text" id="search-input" placeholder="Search… (⌘K)" oninput="onSearch(this.value)">
+        </div>
+        <div class="sync-indicator" id="sync-indicator" title="Last sync with GitHub">
+          <span class="sync-dot stale" id="sync-dot"></span>
+          <span id="sync-text">Not synced</span>
+        </div>
+        <button class="btn-s" onclick="exportTasks()" title="Download all tasks as a JSON file">⬇ Export</button>
+        <button class="btn-s" onclick="document.getElementById('import-file').click()" title="Replace current tasks from a JSON file">⬆ Import</button>
+        <input type="file" id="import-file" accept="application/json,.json" style="display:none" onchange="importTasks(event)">
+        <button class="gear-btn" onclick="showSettings()" title="Settings">⚙</button>
+      </div>
+    </div>
+    <div class="filter-bar" id="filter-bar">
+      <span class="f-label">Pillar</span>
+      <button class="chip active" data-pillar="all" onclick="setPillar('all',this)">All</button>
+      <!-- pillar chips injected by JS -->
+      <div class="f-sep"></div>
+      <span class="f-label">Priority</span>
+      <button class="chip" data-pri="high" onclick="setPriority('high',this)" style="color:#DC2626;border-color:#FECACA">High</button>
+      <button class="chip" data-pri="medium" onclick="setPriority('medium',this)" style="color:#D97706;border-color:#FDE68A">Med</button>
+      <button class="chip" data-pri="low" onclick="setPriority('low',this)" style="color:#16A34A;border-color:#BBF7D0">Low</button>
+      <div class="f-sep"></div>
+      <button class="sort-btn" id="sort-btn" onclick="cycleSort()">↕ Sort: Default</button>
+    </div>
+  </header>
+
+  <!-- BOARD VIEW -->
+  <main id="board-view"></main>
+
+  <!-- COMPLETED VIEW -->
+  <section id="completed-view">
+    <div class="cv-hd">
+      <h2>✓ Completed Tasks</h2>
+      <span class="cv-count" id="cv-count">0 tasks</span>
+    </div>
+    <div class="cv-grid" id="cv-grid"></div>
+  </section>
+
+  <!-- TASK MODAL -->
+  <div class="modal-ov" id="modal-ov" onclick="ovClick(event)">
+    <div class="modal">
+      <div class="modal-hd">
+        <span class="modal-hd-title" id="modal-hd-title">Edit Task</span>
+        <button class="modal-x" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-bd">
+        <input type="hidden" id="m-id">
+        <div class="fg">
+          <label class="flabel">Title *</label>
+          <input type="text" class="finput" id="m-title" placeholder="What needs to be done?">
+        </div>
+        <div class="fg">
+          <label class="flabel">Notes</label>
+          <textarea class="ftarea" id="m-notes" placeholder="Details, context, or sub-tasks…"></textarea>
+        </div>
+        <div class="frow">
+          <div class="fg">
+            <label class="flabel">Pillar</label>
+            <select class="fselect" id="m-pillar">
+              <option value="">— No pillar —</option>
+              <option value="1. Automation &amp; Intelligence">1. Automation &amp; Intelligence</option>
+              <option value="2. Data &amp; Analysis">2. Data &amp; Analysis</option>
+              <option value="3. Moblyze">3. Moblyze</option>
+              <option value="6. Shane">6. Shane</option>
+              <option value="7. Investment Memos">7. Investment Memos</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label class="flabel">Status</label>
+            <select class="fselect" id="m-status">
+              <option value="not_started">Not Started</option>
+              <option value="to_do">To Do</option>
+              <option value="in_progress">In Progress</option>
+              <option value="complete">Complete ✓</option>
+            </select>
+          </div>
+        </div>
+        <div class="frow">
+          <div class="fg">
+            <label class="flabel">Priority</label>
+            <select class="fselect" id="m-priority">
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label class="flabel">Due Date</label>
+            <input type="date" class="finput" id="m-due">
+          </div>
+        </div>
+        <div class="fg">
+          <label class="flabel">Owner</label>
+          <input type="text" class="finput" id="m-owner" placeholder="Assignee" value="Alex">
+        </div>
+      </div>
+      <div class="modal-ft">
+        <button class="btn-del" id="m-del" onclick="deleteTask()">🗑 Delete task</button>
+        <div class="modal-ft-r">
+          <button class="btn-s" onclick="closeModal()">Cancel</button>
+          <button class="btn-save" onclick="saveModal()">Save task</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-ov" id="settings-ov" onclick="settingsOvClick(event)">
+    <div class="modal">
+      <div class="modal-hd">
+        <span class="modal-hd-title">Settings — GitHub sync</span>
+        <button class="modal-x" onclick="closeSettings()">✕</button>
+      </div>
+      <div class="modal-bd">
+        <div class="fhelp">
+          This board reads &amp; writes tasks to a private GitHub repo.
+          Your Personal Access Token is stored only in this browser's localStorage —
+          it is never committed and never sent anywhere except api.github.com.
+        </div>
+        <div class="fg">
+          <label class="flabel">GitHub username (repo owner) *</label>
+          <input type="text" class="finput" id="s-owner" placeholder="e.g. alexhenders0n">
+        </div>
+        <div class="fg">
+          <label class="flabel">Data repo name *</label>
+          <input type="text" class="finput" id="s-repo" placeholder="taskboard-data" value="taskboard-data">
+        </div>
+        <div class="frow">
+          <div class="fg">
+            <label class="flabel">Branch</label>
+            <input type="text" class="finput" id="s-branch" value="main">
+          </div>
+          <div class="fg">
+            <label class="flabel">File path</label>
+            <input type="text" class="finput" id="s-path" value="tasks.json">
+          </div>
+        </div>
+        <div class="fg">
+          <label class="flabel">Personal Access Token *</label>
+          <input type="password" class="finput" id="s-pat" placeholder="github_pat_…" autocomplete="off">
+          <div class="fhelp">
+            Fine-grained token scoped to this repo only, with <b>Contents: Read and write</b>.
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Generate a token →</a>
+          </div>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <button class="btn-del" id="s-clear" onclick="clearSettings()">Clear saved token</button>
+        <div class="modal-ft-r">
+          <button class="btn-s" onclick="closeSettings()">Cancel</button>
+          <button class="btn-save" onclick="saveSettings()">Save &amp; connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toast-stack"></div>
+
+</div>
+<script>
+// ================================================================
+// CONSTANTS
+// ================================================================
+const CFG_KEY = 'taskboard.cfg.v1';
+
+const COLS = [
+  { id: 'not_started', label: 'Not Started' },
+  { id: 'to_do',       label: 'To Do' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'overdue',     label: 'Overdue' }
+];
+
+const PILLARS = [
+  '1. Automation & Intelligence',
+  '2. Data & Analysis',
+  '3. Moblyze',
+  '6. Shane',
+  '7. Investment Memos'
+];
+
+const P_CLS = {
+  '1. Automation & Intelligence': 'pa',
+  '2. Data & Analysis':          'pd',
+  '3. Moblyze':                  'pm2',
+  '6. Shane':                    'ps',
+  '7. Investment Memos':         'pi'
+};
+
+const P_DOT = {
+  '1. Automation & Intelligence': '#6D28D9',
+  '2. Data & Analysis':           '#1D4ED8',
+  '3. Moblyze':                   '#065F46',
+  '6. Shane':                     '#92400E',
+  '7. Investment Memos':          '#9D174D'
+};
+
+const P_CHIP_BG = {
+  '1. Automation & Intelligence': '#6D28D9',
+  '2. Data & Analysis':           '#1D4ED8',
+  '3. Moblyze':                   '#059669',
+  '6. Shane':                     '#D97706',
+  '7. Investment Memos':          '#BE185D'
+};
+
+// Fallback bootstrap if the remote tasks.json is missing on first run.
+// Real data lives in the private data repo — this stays empty deliberately.
+const SEED = [];
+
+function uid(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'T' + Date.now() + Math.random().toString(36).slice(2,7);
+}
+
+// ================================================================
+// STATE
+// ================================================================
+let tasks = [];
+let filter = { pillar:'all', priority:'all', search:'' };
+let sortMode = 'default'; // default | priority | due
+let view = 'board';
+let editId = null;
+let dragId = null;
+let remoteSha = null;
+let pollTimer = null;
+let lastSyncAt = null;
+let syncTickTimer = null;
+
+// ================================================================
+// CONFIG (PAT + repo coords in localStorage)
+// ================================================================
+function getCfg(){
+  try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; }
+  catch { return {}; }
+}
+function setCfg(c){ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
+
+function cfgComplete(c){
+  return !!(c && c.pat && c.owner && c.dataRepo);
+}
+
+// ================================================================
+// GITHUB API
+// ================================================================
+function ghHeaders(){
+  const { pat } = getCfg();
+  return {
+    'Authorization': `Bearer ${pat}`,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+}
+function ghUrl(){
+  const { owner, dataRepo, path, branch } = getCfg();
+  const p = path || 'tasks.json';
+  const b = branch || 'main';
+  return `https://api.github.com/repos/${owner}/${dataRepo}/contents/${p}?ref=${b}`;
+}
+
+// Base64 encode/decode that survives unicode (notes contain em-dashes etc).
+function b64encodeUtf8(str){
+  return btoa(unescape(encodeURIComponent(str)));
+}
+function b64decodeUtf8(b64){
+  return decodeURIComponent(escape(atob(b64.replace(/\n/g,''))));
+}
+
+async function load(){
+  const cfg = getCfg();
+  if(!cfgComplete(cfg)){ showSettings(); return; }
+  try {
+    const res = await fetch(ghUrl(), { headers: ghHeaders(), cache: 'no-store' });
+    if(res.status === 404){
+      // First run — file doesn't exist yet, seed from SEED ([] by default)
+      tasks = JSON.parse(JSON.stringify(SEED));
+      remoteSha = null;
+      await save();
+      markSynced();
+      return;
+    }
+    if(res.status === 401 || res.status === 403){
+      toast('Auth failed — check your PAT in Settings.', 'error');
+      markSyncError();
+      showSettings();
+      return;
+    }
+    if(!res.ok) throw new Error(`GitHub ${res.status}`);
+    const json = await res.json();
+    remoteSha = json.sha;
+    tasks = JSON.parse(b64decodeUtf8(json.content));
+    markSynced();
+  } catch(e){
+    toast('Load failed: ' + e.message, 'error');
+    markSyncError();
+  }
+}
+
+async function save(){
+  const cfg = getCfg();
+  if(!cfgComplete(cfg)){ showSettings(); return; }
+  const url = ghUrl().split('?')[0];
+  const body = {
+    message: `Update tasks (${new Date().toISOString()})`,
+    content: b64encodeUtf8(JSON.stringify(tasks, null, 2)),
+    branch: cfg.branch || 'main',
+  };
+  if(remoteSha) body.sha = remoteSha;
+
+  try {
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if(res.status === 409 || res.status === 422){
+      // Stale sha — someone else saved first. Pull theirs and re-render.
+      toast('Someone else saved first — reloading their version. Please redo your edit.', 'warn');
+      await load();
+      render();
+      return;
+    }
+    if(res.status === 401 || res.status === 403){
+      toast('Auth failed on save — check your PAT.', 'error');
+      markSyncError();
+      showSettings();
+      return;
+    }
+    if(!res.ok){
+      const txt = await res.text();
+      toast('Save failed: ' + res.status + ' ' + txt.slice(0,120), 'error');
+      markSyncError();
+      return;
+    }
+    const json = await res.json();
+    remoteSha = json.content.sha;
+    markSynced();
+  } catch(e){
+    toast('Save failed: ' + e.message, 'error');
+    markSyncError();
+  }
+}
+
+function startPolling(){
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    const before = remoteSha;
+    await load();
+    if(remoteSha !== before){
+      render();
+      pulseSyncDot();
+    }
+  }, 30_000);
+}
+
+// ================================================================
+// SYNC INDICATOR
+// ================================================================
+function markSynced(){
+  lastSyncAt = Date.now();
+  const dot = document.getElementById('sync-dot');
+  dot.classList.remove('stale','error');
+  updateSyncText();
+}
+function markSyncError(){
+  const dot = document.getElementById('sync-dot');
+  dot.classList.remove('stale');
+  dot.classList.add('error');
+  document.getElementById('sync-text').textContent = 'Sync error';
+}
+function pulseSyncDot(){
+  const dot = document.getElementById('sync-dot');
+  dot.classList.remove('pulse');
+  void dot.offsetWidth;
+  dot.classList.add('pulse');
+}
+function updateSyncText(){
+  if(!lastSyncAt){
+    document.getElementById('sync-text').textContent = 'Not synced';
+    return;
+  }
+  const s = Math.round((Date.now() - lastSyncAt) / 1000);
+  let label;
+  if(s < 5) label = 'Just synced';
+  else if(s < 60) label = `Synced ${s}s ago`;
+  else if(s < 3600) label = `Synced ${Math.round(s/60)}m ago`;
+  else label = `Synced ${Math.round(s/3600)}h ago`;
+  document.getElementById('sync-text').textContent = label;
+}
+function startSyncTick(){
+  clearInterval(syncTickTimer);
+  syncTickTimer = setInterval(updateSyncText, 5000);
+}
+
+// ================================================================
+// TOAST
+// ================================================================
+function toast(msg, kind = 'info', ttl = 4500){
+  const stack = document.getElementById('toast-stack');
+  const el = document.createElement('div');
+  el.className = 'toast' + (kind ? ' ' + kind : '');
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 250);
+  }, ttl);
+}
+
+// ================================================================
+// SETTINGS MODAL
+// ================================================================
+function showSettings(){
+  const c = getCfg();
+  document.getElementById('s-owner').value  = c.owner || '';
+  document.getElementById('s-repo').value   = c.dataRepo || 'taskboard-data';
+  document.getElementById('s-branch').value = c.branch || 'main';
+  document.getElementById('s-path').value   = c.path || 'tasks.json';
+  document.getElementById('s-pat').value    = c.pat || '';
+  document.getElementById('settings-ov').classList.add('open');
+  setTimeout(() => document.getElementById('s-owner').focus(), 80);
+}
+function closeSettings(){
+  document.getElementById('settings-ov').classList.remove('open');
+}
+function settingsOvClick(e){
+  if(e.target === document.getElementById('settings-ov')) closeSettings();
+}
+async function saveSettings(){
+  const owner    = document.getElementById('s-owner').value.trim();
+  const dataRepo = document.getElementById('s-repo').value.trim();
+  const branch   = document.getElementById('s-branch').value.trim() || 'main';
+  const path     = document.getElementById('s-path').value.trim() || 'tasks.json';
+  const pat      = document.getElementById('s-pat').value.trim();
+  if(!owner || !dataRepo || !pat){
+    toast('Username, repo and PAT are required.', 'error');
+    return;
+  }
+  setCfg({ owner, dataRepo, branch, path, pat });
+  closeSettings();
+  toast('Connecting to GitHub…', 'info', 2000);
+  await load();
+  render();
+  startPolling();
+  startSyncTick();
+}
+function clearSettings(){
+  if(!confirm('Forget your saved settings and PAT in this browser?')) return;
+  localStorage.removeItem(CFG_KEY);
+  remoteSha = null;
+  lastSyncAt = null;
+  document.getElementById('sync-dot').classList.add('stale');
+  document.getElementById('sync-text').textContent = 'Not synced';
+  tasks = [];
+  render();
+  closeSettings();
+  setTimeout(showSettings, 100);
+}
+
+// ================================================================
+// EXPORT / IMPORT (manual backup path, unchanged behaviour)
+// ================================================================
+function exportTasks(){
+  try {
+    const payload = JSON.stringify(tasks, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0,10);
+    a.href = url;
+    a.download = 'taskboard-' + stamp + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch(e){
+    alert('Export failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
+function importTasks(evt){
+  const input = evt && evt.target;
+  const file = input && input.files && input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async function(e){
+    let parsed;
+    try {
+      parsed = JSON.parse(e.target.result);
+    } catch(err){
+      alert('Import failed: file is not valid JSON.\n\n' + err.message);
+      input.value = '';
+      return;
+    }
+    if(!Array.isArray(parsed)){
+      alert('Import failed: expected a JSON array of tasks at the top level.');
+      input.value = '';
+      return;
+    }
+    const required = ['title','status'];
+    for(let i = 0; i < parsed.length; i++){
+      const t = parsed[i];
+      if(!t || typeof t !== 'object'){
+        alert('Import failed: entry ' + (i+1) + ' is not an object.');
+        input.value = '';
+        return;
+      }
+      for(const k of required){
+        if(!(k in t)){
+          alert('Import failed: entry ' + (i+1) + ' is missing required field "' + k + '".');
+          input.value = '';
+          return;
+        }
+      }
+    }
+    const proceed = confirm(
+      'Import ' + parsed.length + ' tasks from "' + file.name + '"?\n\n' +
+      'This will REPLACE the current ' + tasks.length + ' tasks on the shared board. ' +
+      'Tip: click Export first if you want a backup.'
+    );
+    if(!proceed){ input.value = ''; return; }
+    tasks = parsed.map(t => ({
+      id: t.id || uid(),
+      title: t.title || '',
+      notes: t.notes || '',
+      owner: t.owner || 'Alex',
+      status: t.status || 'not_started',
+      priority: (t.priority || 'medium'),
+      pillar: t.pillar || '',
+      dueDate: t.dueDate || null,
+      dateAdded: t.dateAdded || new Date().toISOString().slice(0,10)
+    }));
+    await save();
+    render();
+    input.value = '';
+    alert('Imported ' + tasks.length + ' tasks successfully.');
+  };
+  reader.onerror = function(){
+    alert('Import failed: could not read the selected file.');
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+// ================================================================
+// FILTERING & SORTING
+// ================================================================
+function isOverdue(t){
+  if(!t.dueDate || t.status === 'complete') return false;
+  const today = new Date(); today.setHours(0,0,0,0);
+  return new Date(t.dueDate + 'T00:00:00') < today;
+}
+
+function visible(status){
+  return tasks.filter(t => {
+    const od = isOverdue(t);
+    if(status === 'overdue'){
+      if(!od) return false;
+    } else {
+      if(t.status !== status) return false;
+      if(od) return false;
+    }
+    if(filter.pillar !== 'all' && t.pillar !== filter.pillar) return false;
+    if(filter.priority !== 'all' && (t.priority||'medium').toLowerCase() !== filter.priority) return false;
+    if(filter.search){
+      const q = filter.search.toLowerCase();
+      if(!t.title.toLowerCase().includes(q) && !(t.notes||'').toLowerCase().includes(q)) return false;
+    }
+    return true;
+  }).sort((a,b) => {
+    if(sortMode === 'priority'){
+      const o = {high:0,medium:1,low:2};
+      return (o[(a.priority||'medium').toLowerCase()]||1) - (o[(b.priority||'medium').toLowerCase()]||1);
+    }
+    if(sortMode === 'due'){
+      if(!a.dueDate && !b.dueDate) return 0;
+      if(!a.dueDate) return 1;
+      if(!b.dueDate) return -1;
+      return new Date(a.dueDate) - new Date(b.dueDate);
+    }
+    return 0;
+  });
+}
+
+// ================================================================
+// UTILS
+// ================================================================
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') }
+
+function fmtDate(d){
+  if(!d) return null;
+  try { return new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}); } catch{ return null; }
+}
+
+function dueClass(d){
+  if(!d) return '';
+  const diff = (new Date(d+'T00:00:00') - new Date()) / 86400000;
+  if(diff < 0) return 'overdue';
+  if(diff <= 3) return 'soon';
+  return '';
+}
+
+function pCls(p){ return P_CLS[p]||'po' }
+function pDot(p){ return P_DOT[p]||'#94A3B8' }
+function pLabel(p){ return p ? p.replace(/^\d+\.\s/,'') : '' }
+function priCls(p){ return {high:'ph',medium:'pm',low:'pl'}[(p||'medium').toLowerCase()]||'pm' }
+
+// ================================================================
+// RENDER — CARDS
+// ================================================================
+function cardHtml(t){
+  const dc = fmtDate(t.dueDate);
+  const dCls = dueClass(t.dueDate);
+  const p = (t.priority||'medium').toLowerCase();
+  const notePrev = (t.notes||'').replace(/\n/g,' ').trim();
+  const pillarHtml = t.pillar ? `
+    <div class="card-pillar ${pCls(t.pillar)}">
+      <span class="card-pdot" style="background:${pDot(t.pillar)}"></span>
+      ${esc(pLabel(t.pillar))}
+    </div>` : '';
+
+  return `
+    <div class="card" draggable="true" data-id="${t.id}"
+      ondragstart="dStart(event,'${t.id}')" ondragend="dEnd(event)"
+      onclick="openEdit('${t.id}')">
+      <div class="card-top">
+        <div class="card-title">${esc(t.title)}</div>
+        <div class="card-actions">
+          <button class="ca-btn ca-done" onclick="event.stopPropagation();markDone('${t.id}')" title="Mark complete">✓</button>
+          <button class="ca-btn" onclick="event.stopPropagation();openEdit('${t.id}')" title="Edit">⋯</button>
+        </div>
+      </div>
+      ${pillarHtml}
+      <div class="card-meta">
+        <div class="card-meta-l">
+          <span class="pbadge ${priCls(p)}">${p}</span>
+          ${dc ? `<span class="due ${dCls}">📅 ${esc(dc)}</span>` : ''}
+        </div>
+        ${t.owner ? `<span class="owner-tag">${esc(t.owner)}</span>` : ''}
+      </div>
+      ${notePrev ? `<div class="card-notes">${esc(notePrev)}</div>` : ''}
+    </div>`;
+}
+
+// ================================================================
+// RENDER — COLUMN
+// ================================================================
+function colHtml(col){
+  const shown = visible(col.id);
+  const total = col.id === 'overdue'
+    ? tasks.filter(isOverdue).length
+    : tasks.filter(t => t.status === col.id && !isOverdue(t)).length;
+  const filtered = filter.pillar !== 'all' || filter.priority !== 'all' || filter.search;
+  const countTxt = filtered ? `${shown.length}/${total}` : total;
+  const emptyMsg = col.id === 'overdue'
+    ? `<div class="empty-col"><div class="empty-icon">✓</div>Nothing overdue</div>`
+    : `<div class="empty-col"><div class="empty-icon">○</div>No tasks here</div>`;
+  const listHtml = shown.length ? shown.map(cardHtml).join('') : emptyMsg;
+  const isOd = col.id === 'overdue';
+
+  return `
+    <div class="column col-${col.id}" data-col="${col.id}"
+      ondragover="dOver(event)" ondragleave="dLeave(event)" ondrop="dDrop(event,'${col.id}')">
+      <div class="col-hd">
+        <div class="col-title"><span class="col-dot"></span>${esc(col.label)}</div>
+        <span class="task-count">${countTxt}</span>
+      </div>
+      <div class="task-list" id="list-${col.id}">${listHtml}</div>
+      ${isOd ? '' : `
+      <div class="qa-form" id="qa-${col.id}">
+        <textarea class="qa-input" id="qai-${col.id}" rows="2"
+          placeholder="Task title… (Enter to add, Esc to cancel)"
+          onkeydown="qaKey(event,'${col.id}')"></textarea>
+        <div class="qa-acts">
+          <button class="btn-p" onclick="qaSubmit('${col.id}')">Add task</button>
+          <button class="btn-s" onclick="qaCancel('${col.id}')">Cancel</button>
+        </div>
+      </div>
+      <button class="btn-add-task" id="qab-${col.id}" onclick="qaShow('${col.id}')">
+        <span style="font-size:17px;line-height:1">+</span> Add Task
+      </button>`}
+    </div>`;
+}
+
+// ================================================================
+// RENDER — BOARD
+// ================================================================
+function renderBoard(){
+  document.getElementById('board-view').innerHTML = COLS.map(colHtml).join('');
+}
+
+// ================================================================
+// RENDER — COMPLETED
+// ================================================================
+function renderCompleted(){
+  const done = tasks.filter(t => t.status === 'complete');
+  document.getElementById('cv-count').textContent = `${done.length} task${done.length!==1?'s':''}`;
+  const grid = document.getElementById('cv-grid');
+  if(!done.length){
+    grid.innerHTML = `<div class="cv-empty" style="grid-column:1/-1">
+      <div class="cv-empty-icon">🎉</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:4px">Nothing completed yet</div>
+      <div style="font-size:13px;color:var(--text-2)">Check tasks off the board to see them here</div>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = done.map(t => {
+    const dc = fmtDate(t.dueDate);
+    const p = (t.priority||'medium').toLowerCase();
+    return `<div class="done-card" onclick="openEdit('${t.id}')">
+      <div class="done-check">✓</div>
+      <div class="done-title">${esc(t.title)}</div>
+      ${t.pillar ? `<div style="margin-bottom:8px"><span class="card-pillar ${pCls(t.pillar)}" style="display:inline-flex">
+        <span class="card-pdot" style="background:${pDot(t.pillar)}"></span>${esc(pLabel(t.pillar))}
+      </span></div>` : ''}
+      <div class="done-meta">
+        <span class="pbadge ${priCls(p)}">${p}</span>
+        ${dc ? `<span class="due">📅 ${esc(dc)}</span>` : ''}
+        ${t.owner ? `<span class="owner-tag">${esc(t.owner)}</span>` : ''}
+      </div>
+      <button class="restore-btn" onclick="event.stopPropagation();restore('${t.id}')">↩ Restore to board</button>
+    </div>`;
+  }).join('');
+}
+
+// ================================================================
+// RENDER — BADGE + DISPATCH
+// ================================================================
+function updateBadge(){
+  const n = tasks.filter(t=>t.status==='complete').length;
+  const b = document.getElementById('done-badge');
+  b.textContent = n; b.style.display = n ? 'inline' : 'none';
+}
+
+function render(){
+  if(view === 'board') renderBoard(); else renderCompleted();
+  updateBadge();
+}
+
+// ================================================================
+// NAVIGATION
+// ================================================================
+function switchView(v){
+  view = v;
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
+  document.getElementById('board-view').style.display = v==='board' ? 'flex' : 'none';
+  document.getElementById('completed-view').style.display = v==='completed' ? 'block' : 'none';
+  render();
+}
+
+// ================================================================
+// FILTERS
+// ================================================================
+function setPillar(p, btn){
+  filter.pillar = p;
+  document.querySelectorAll('[data-pillar]').forEach(c => {
+    c.classList.remove('active');
+    c.style.cssText = '';
+  });
+  btn.classList.add('active');
+  if(p !== 'all'){
+    const bg = P_CHIP_BG[p]||'#475569';
+    btn.style.cssText = `background:${bg};border-color:transparent;color:#fff`;
+  }
+  render();
+}
+
+function setPriority(pri, btn){
+  const same = filter.priority === pri;
+  filter.priority = same ? 'all' : pri;
+  const origStyles = {high:'color:#DC2626;border-color:#FECACA',medium:'color:#D97706;border-color:#FDE68A',low:'color:#16A34A;border-color:#BBF7D0'};
+  document.querySelectorAll('[data-pri]').forEach(c => {
+    c.classList.remove('active');
+    c.style.cssText = origStyles[c.dataset.pri]||'';
+  });
+  if(!same){
+    btn.classList.add('active');
+    const ac = {high:'background:#DC2626',medium:'background:#D97706',low:'background:#16A34A'};
+    btn.style.cssText = `${ac[pri]||''};color:#fff;border-color:transparent`;
+  }
+  render();
+}
+
+function onSearch(v){ filter.search = v; render(); }
+
+const SORTS = ['default','priority','due'];
+const SORT_LABELS = {default:'Default',priority:'Priority ↑',due:'Due Date ↑'};
+let sortIdx = 0;
+function cycleSort(){
+  sortIdx = (sortIdx+1)%SORTS.length;
+  sortMode = SORTS[sortIdx];
+  document.getElementById('sort-btn').textContent = '↕ Sort: ' + SORT_LABELS[sortMode];
+  render();
+}
+
+// ================================================================
+// DRAG AND DROP
+// ================================================================
+function dStart(e, id){
+  dragId = id;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', id);
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`[data-id="${id}"]`);
+    if(el) el.classList.add('dragging');
+  });
+}
+
+function dEnd(){
+  document.querySelectorAll('.card').forEach(c => c.classList.remove('dragging'));
+  document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over'));
+  dragId = null;
+}
+
+function dOver(e){
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const col = e.currentTarget;
+  document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over'));
+  col.classList.add('drag-over');
+}
+
+function dLeave(e){
+  if(!e.currentTarget.contains(e.relatedTarget))
+    e.currentTarget.classList.remove('drag-over');
+}
+
+async function dDrop(e, colId){
+  e.preventDefault();
+  document.querySelectorAll('.column').forEach(c => c.classList.remove('drag-over'));
+  const id = e.dataTransfer.getData('text/plain') || dragId;
+  if(!id) return;
+  if(colId === 'overdue') return; // not a real status — derived from due date
+  const t = tasks.find(t => t.id === id);
+  if(t && t.status !== colId){
+    t.status = colId;
+    render();
+    await save();
+  }
+}
+
+// ================================================================
+// QUICK ADD
+// ================================================================
+function qaShow(col){
+  document.getElementById(`qa-${col}`).classList.add('on');
+  document.getElementById(`qab-${col}`).style.display = 'none';
+  document.getElementById(`qai-${col}`).focus();
+}
+
+function qaCancel(col){
+  document.getElementById(`qa-${col}`).classList.remove('on');
+  document.getElementById(`qab-${col}`).style.display = '';
+  document.getElementById(`qai-${col}`).value = '';
+}
+
+async function qaSubmit(col){
+  const inp = document.getElementById(`qai-${col}`);
+  const title = inp.value.trim();
+  if(!title){ inp.focus(); return; }
+  const me = (getCfg().owner) || 'Alex';
+  tasks.push({ id:uid(), title, notes:'', owner:me, status:col,
+    priority:'medium', pillar:'', dueDate:null,
+    dateAdded:new Date().toISOString().slice(0,10) });
+  qaCancel(col);
+  render();
+  await save();
+}
+
+function qaKey(e, col){
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); qaSubmit(col); }
+  if(e.key==='Escape') qaCancel(col);
+}
+
+// ================================================================
+// MARK DONE / RESTORE
+// ================================================================
+async function markDone(id){
+  const t = tasks.find(t=>t.id===id);
+  if(t){ t.status='complete'; render(); await save(); }
+}
+
+async function restore(id){
+  const t = tasks.find(t=>t.id===id);
+  if(t){ t.status='in_progress'; render(); await save(); }
+}
+
+// ================================================================
+// MODAL
+// ================================================================
+function openEdit(id){
+  const t = tasks.find(t=>t.id===id);
+  if(!t) return;
+  editId = id;
+  document.getElementById('modal-hd-title').textContent = 'Edit Task';
+  document.getElementById('m-id').value = id;
+  document.getElementById('m-title').value = t.title;
+  document.getElementById('m-notes').value = t.notes||'';
+  document.getElementById('m-pillar').value = t.pillar||'';
+  document.getElementById('m-status').value = t.status;
+  document.getElementById('m-priority').value = (t.priority||'medium').toLowerCase();
+  document.getElementById('m-due').value = t.dueDate||'';
+  document.getElementById('m-owner').value = t.owner||'Alex';
+  document.getElementById('m-del').style.display = '';
+  openModal();
+}
+
+function openAdd(status='not_started'){
+  editId = null;
+  document.getElementById('modal-hd-title').textContent = 'New Task';
+  document.getElementById('m-id').value = '';
+  document.getElementById('m-title').value = '';
+  document.getElementById('m-notes').value = '';
+  document.getElementById('m-pillar').value = '';
+  document.getElementById('m-status').value = status;
+  document.getElementById('m-priority').value = 'medium';
+  document.getElementById('m-due').value = '';
+  document.getElementById('m-owner').value = 'Alex';
+  document.getElementById('m-del').style.display = 'none';
+  openModal();
+}
+
+function openModal(){
+  document.getElementById('modal-ov').classList.add('open');
+  setTimeout(()=>document.getElementById('m-title').focus(),80);
+}
+
+function closeModal(){
+  document.getElementById('modal-ov').classList.remove('open');
+  document.getElementById('m-title').classList.remove('err');
+  editId = null;
+}
+
+function ovClick(e){ if(e.target===document.getElementById('modal-ov')) closeModal(); }
+
+async function saveModal(){
+  const title = document.getElementById('m-title').value.trim();
+  const titleEl = document.getElementById('m-title');
+  if(!title){ titleEl.classList.add('err'); titleEl.focus(); return; }
+  titleEl.classList.remove('err');
+
+  const data = {
+    title,
+    notes:     document.getElementById('m-notes').value.trim(),
+    pillar:    document.getElementById('m-pillar').value,
+    status:    document.getElementById('m-status').value,
+    priority:  document.getElementById('m-priority').value,
+    dueDate:   document.getElementById('m-due').value || null,
+    owner:     document.getElementById('m-owner').value.trim() || 'Alex'
+  };
+
+  if(editId){
+    const t = tasks.find(t=>t.id===editId);
+    if(t) Object.assign(t, data);
+  } else {
+    tasks.push({ id:uid(), dateAdded:new Date().toISOString().slice(0,10), ...data });
+  }
+  closeModal();
+  render();
+  await save();
+}
+
+async function deleteTask(){
+  if(!editId) return;
+  if(!confirm('Delete this task? This cannot be undone.')) return;
+  tasks = tasks.filter(t=>t.id!==editId);
+  closeModal();
+  render();
+  await save();
+}
+
+// ================================================================
+// PILLAR FILTER CHIPS (injected into header)
+// ================================================================
+function buildPillarChips(){
+  const bar = document.getElementById('filter-bar');
+  const allBtn = bar.querySelector('[data-pillar="all"]');
+  [...PILLARS].reverse().forEach(p => {
+    const btn = document.createElement('button');
+    btn.className = 'chip';
+    btn.dataset.pillar = p;
+    btn.textContent = pLabel(p);
+    btn.onclick = () => setPillar(p, btn);
+    allBtn.insertAdjacentElement('afterend', btn);
+  });
+}
+
+// ================================================================
+// KEYBOARD SHORTCUTS
+// ================================================================
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape'){
+    closeModal();
+    if(cfgComplete(getCfg())) closeSettings();
+  }
+  if((e.metaKey||e.ctrlKey) && e.key==='k'){
+    e.preventDefault();
+    document.getElementById('search-input').focus();
+  }
+});
+
+// ================================================================
+// INIT
+// ================================================================
+async function init(){
+  buildPillarChips();
+  render(); // empty board until load completes
+  if(!cfgComplete(getCfg())){
+    showSettings();
+    return;
+  }
+  await load();
+  render();
+  startPolling();
+  startSyncTick();
+}
+init();
+</script>
+</body>
+</html>
